@@ -2,6 +2,61 @@
 
 A Mac app that turns a rough request into an approved spec, a tiered step plan and hidden acceptance tests, then builds it with a relay of short coding sessions.
 
+Local models do most of the building at no cost. A frontier model plans the work, writes the tests the workers never see, and takes over a step only after a cheaper model has failed it twice.
+
+```mermaid
+flowchart LR
+    A[Your request] --> B[Claude clarifies and writes the spec]
+    B --> C[Plan with steps tagged local, low or frontier]
+    B --> D[Hidden acceptance tests, locked away from workers]
+    C --> E[A worker builds one step in a fresh session]
+    E --> F{Step check and full suite pass?}
+    F -- yes --> G[Commit and move to the next step]
+    F -- "no, twice" --> H[Move the step up one tier]
+    H --> E
+    G --> I{All steps done?}
+    I -- no --> E
+    I -- yes --> J[Hidden tests and a final review]
+    D --> J
+```
+
+## Why it is built this way
+
+- **Cheap first.** Steps go to a local model by default. The planner sends a step straight to a frontier model only for things like new algorithms, concurrency or security. Two failures on a tier move a step up one.
+- **Tests the workers cannot see.** Acceptance tests live outside the project and are locked while a worker runs, which is meant to keep workers from coding to the test.
+- **Nothing counts until it is verified.** A step passes only when files changed, its own check passes and the full suite passes. Each verified step is a commit, and a stopped run resumes from the last one.
+- **A spending cap.** Each run stops at $10 by default.
+- **Your models, your endpoints.** Nothing about models or addresses is fixed in the code. See "Any model, any endpoint" below.
+
+## Requirements
+
+- macOS. The app stores keys in the Keychain and installs as a Mac app.
+- The Claude desktop app, signed in. Planning calls go through it, and it installs the page as an app.
+- Claude Code (`claude` on your PATH). Workers run through it, including local models.
+- Python 3.10 or later, with pytest for Python builds.
+- Optional: a local model server with an OpenAI or Anthropic style API, such as LM Studio, Ollama or llama.cpp.
+- Optional: the Codex CLI for OpenAI models and the Gemini CLI for Gemini models.
+- Optional: Node.js, for JavaScript builds and for this repo's smoke tests.
+- Optional: Chrome or another Chromium browser, for the screenshot review of builds that have a web UI.
+
+## Quick start
+
+1. Clone the repo and build the app page:
+
+   ```
+   git clone https://github.com/super-jae/crewchief.git
+   cd crewchief
+   python3 build.py
+   ```
+
+   This writes `dist/index.html`, a single page with the engine bundled inside.
+2. In the Claude desktop app, publish `dist/index.html` as an artifact and choose **Install as app**.
+3. Open Crew Chief and click **Allow and start**. It asks for full access so it can write project files, keep keys in your Keychain and start builds. On first start it installs the engine into `~/CrewChief/engine`.
+4. Open **Settings** and choose a model for each tier. Local servers that are running are found on their own.
+5. On **Build**, type what you want and answer the questions.
+
+If your Claude plan does not offer **Install as app**, you can still run the engine from Terminal on a project folder that has a `.relay/relay.json`. See "From Terminal" below.
+
 ## How it works
 
 1. **Request.** Type or dictate what you want. In the installed app window, use macOS dictation (press Fn twice); Claude's own dictation works only in its main window.
@@ -108,3 +163,7 @@ This is a personal tool for one Mac. Of the 13 production layers it has a fronte
 - Availability and recovery beyond resuming a run from its last verified step
 
 Other known limits: bridged servers other than Muse Inference, and custom models, are covered by unit tests and a fake server but have not been run against every real server; the screen review sees only what loads from an address, in a 1400x1000 window, so states behind clicks or typing need query parameters, and native desktop windows aren't checked; new projects only; Python and plain JavaScript (not TypeScript); the Codex and Gemini harness flags are configurable in `relay.json` (`harnesses`) because those CLIs change often; spend counts Claude Code's reported cost and estimates OpenAI and Gemini cost from the tokens their CLIs report, at the price per million tokens set in Settings (default $10, an estimate).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
