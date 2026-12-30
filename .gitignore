@@ -1,0 +1,12 @@
+__pycache__/
+.pytest_cache/
+.env
+.env.*
+dist/
+settings.json
+.relay/
+codex-home/
+*.pem
+*.key
+.DS_Store
+node_modules/
